@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Control de Tarjetas</title>
+  
+  <!-- PWA & Soporte iOS / iPhone -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#6d28d9" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Mis Saldos" />
+  <link rel="icon" type="image/png" href="./icono.png" />
+  <link rel="apple-touch-icon" href="./icono.png" />
+
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="sticky-header">
+    <div class="brand-banner">Nano System</div>
+    <header class="topbar">
+      <h1>💳 Mis Saldos</h1>
+      <button type="button" id="btnInstalar" class="btn btn-install" style="display: none;">📲 Instalar App</button>
+    </header>
+  </div>
+
+  <main class="container">
+    <!-- Resumen global rápido -->
+    <section class="resumen-global">
+      <div class="resumen-box">
+        <span class="resumen-label">Plata Disponible (MP + Efvo)</span>
+        <strong id="totalLiquido" class="resumen-valor text-success">$ 0</strong>
+      </div>
+      <div class="resumen-box">
+        <span class="resumen-label">Cuotas a pagar este mes</span>
+        <strong id="totalCuotasMes" class="resumen-valor text-warning">$ 0</strong>
+      </div>
+    </section>
+
+    <!-- Tarjetas y Billeteras -->
+    <section id="listaCuentas" class="cuentas-grid"></section>
+
+    <!-- Formulario rápido de movimiento -->
+    <section class="card form-section">
+      <h2>Registrar Movimiento</h2>
+      <form id="formMovimiento" novalidate>
+        <label for="cuentaSelect">Cuenta / Tarjeta</label>
+        <select id="cuentaSelect" required></select>
+
+        <label for="tipoOperacion">Tipo de operación</label>
+        <select id="tipoOperacion" required></select>
+
+        <label id="labelDescripcion" for="descripcion">Descripción</label>
+        <input type="text" id="descripcion" maxlength="80" placeholder="Ej: Supermercado, Nafta..." required />
+
+        <label id="labelMonto" for="monto">Monto total ($)</label>
+        <input type="text" id="monto" inputmode="decimal" autocomplete="off" placeholder="0" required />
+
+        <div id="grupoCuotas">
+          <label for="cuotas">Cantidad de cuotas</label>
+          <select id="cuotas">
+            <option value="1">1 pago (entra en el resumen)</option>
+            <option value="3">3 cuotas</option>
+            <option value="6">6 cuotas</option>
+            <option value="9">9 cuotas</option>
+            <option value="12">12 cuotas</option>
+            <option value="18">18 cuotas</option>
+            <option value="24">24 cuotas</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Guardar</button>
+      </form>
+    </section>
+
+    <!-- Historial y gestión de cuotas -->
+    <section class="card">
+      <div class="section-header">
+        <h2>Movimientos</h2>
+        <select id="filtroCuenta" class="select-mini">
+          <option value="todas">Todas las cuentas</option>
+        </select>
+      </div>
+      <div id="listaMovimientos" class="movimientos-lista"></div>
+    </section>
+
+    <!-- Respaldo de datos -->
+    <section class="card backup-section">
+      <div class="section-header">
+        <h2>Respaldo de Datos</h2>
+        <small id="infoBackup" class="hint">Sin backups aún</small>
+      </div>
+      <p class="hint">Los datos viven solo en este iPhone. Exportá una copia y guardala en WhatsApp o Archivos por si cambiás de equipo.</p>
+      <div class="backup-buttons">
+        <button type="button" id="btnExportar" class="btn btn-secondary">💾 Exportar</button>
+        <label for="inputImportar" class="btn btn-secondary file-label">📂 Importar</label>
+        <input type="file" id="inputImportar" style="display: none;" />
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal instrucciones iPhone -->
+  <div id="modalIos" class="modal" style="display: none;">
+    <div class="modal-content">
+      <h3>Instalar en iPhone</h3>
+      <ol>
+        <li>Asegurate de abrir este link desde <strong>Safari</strong>.</li>
+        <li>Tocá el botón <strong>Compartir</strong> (el cuadrado con la flecha hacia arriba ⬆️) en la barra inferior.</li>
+        <li>Deslizá hacia abajo y elegí <strong>"Agregar a inicio"</strong>.</li>
+        <li>Tocá <strong>"Agregar"</strong> arriba a la derecha.</li>
+      </ol>
+      <button type="button" id="cerrarModalIos" class="btn btn-primary" style="width: 100%;">Entendido</button>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

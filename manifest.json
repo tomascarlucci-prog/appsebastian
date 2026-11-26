@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "scope": "./",
+  "name": "Control de Tarjetas y Saldos",
+  "short_name": "Mis Saldos",
+  "description": "Gestor offline de límites de tarjetas, cuotas y billeteras.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#6d28d9",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icono.png",
+      "sizes": "192x192 512x512 1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
