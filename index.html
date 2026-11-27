@@ -74,10 +74,28 @@
       </form>
     </section>
 
-    <!-- Historial y gestión de cuotas -->
+    <!-- Gasto diario con calendario -->
+    <section class="card diario-section">
+      <div class="section-header">
+        <h2>📅 Gastos por Día</h2>
+        <button type="button" id="btnHoy" class="btn-mini">Hoy</button>
+      </div>
+      <div class="fecha-controles">
+        <button type="button" id="btnDiaAnterior" class="btn-dia" aria-label="Día anterior">◀</button>
+        <input type="date" id="filtroFechaDiaria" />
+        <button type="button" id="btnDiaSiguiente" class="btn-dia" aria-label="Día siguiente">▶</button>
+      </div>
+      <div class="diario-resumen">
+        <span id="etiquetaFechaDiaria">Total del día</span>
+        <strong id="totalGastoDiario" class="text-warning">$ 0</strong>
+      </div>
+      <div id="listaGastosDiarios" class="movimientos-lista"></div>
+    </section>
+
+    <!-- Historial general y gestión de cuotas -->
     <section class="card">
       <div class="section-header">
-        <h2>Movimientos</h2>
+        <h2>Historial General</h2>
         <select id="filtroCuenta" class="select-mini">
           <option value="todas">Todas las cuentas</option>
         </select>

@@ -23,6 +23,61 @@ function generarId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
+// Fecha local YYYY-MM-DD (sin desfase horario UTC)
+function obtenerFechaISOLocal(fechaObj = new Date()) {
+  const anio = fechaObj.getFullYear();
+  const mes = String(fechaObj.getMonth() + 1).padStart(2, '0');
+  const dia = String(fechaObj.getDate()).padStart(2, '0');
+  return `${anio}-${mes}-${dia}`;
+}
+
+function desplazarFechaISO(isoStr, dias) {
+  const partes = (isoStr || obtenerFechaISOLocal()).split('-').map(Number);
+  const fecha = new Date(partes[0], partes[1] - 1, partes[2]);
+  fecha.setDate(fecha.getDate() + dias);
+  return obtenerFechaISOLocal(fecha);
+}
+
+function formatearFechaLegible(isoStr) {
+  const partes = String(isoStr || '').split('-');
+  if (partes.length !== 3) return isoStr;
+  const legible = `${partes[2]}/${partes[1]}/${partes[0]}`;
+  return isoStr === obtenerFechaISOLocal() ? `${legible} (Hoy)` : legible;
+}
+
+// Devuelve fecha y hora exacta en formato uniforme (DD/MM/AAAA HH:MM hs)
+function obtenerFechaHoraActual() {
+  const ahora = new Date();
+  const dia = String(ahora.getDate()).padStart(2, '0');
+  const mes = String(ahora.getMonth() + 1).padStart(2, '0');
+  const anio = ahora.getFullYear();
+  const horas = String(ahora.getHours()).padStart(2, '0');
+  const minutos = String(ahora.getMinutes()).padStart(2, '0');
+  return `${dia}/${mes}/${anio} ${horas}:${minutos} hs`;
+}
+
+// Extrae YYYY-MM-DD tanto de registros nuevos como de los cargados anteriormente
+function extraerFechaISO(mov) {
+  if (mov && typeof mov.fechaISO === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(mov.fechaISO)) {
+    return mov.fechaISO;
+  }
+  if (mov && typeof mov.fecha === 'string') {
+    const match = mov.fecha.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    if (match) {
+      return `${match[3]}-${match[2]}-${match[1]}`;
+    }
+  }
+  return '';
+}
+
+function extraerHora(mov) {
+  if (mov && typeof mov.fecha === 'string') {
+    const match = mov.fecha.match(/(\d{2}:\d{2}\s*hs)/);
+    if (match) return match[1];
+  }
+  return '';
+}
+
 // Parsea montos argentinos ("15000,50", "15.000,50", "15000.50")
 function parseMonto(valorRaw) {
   if (typeof valorRaw === 'number') return Number.isFinite(valorRaw) ? Math.round(valorRaw * 100) / 100 : NaN;
@@ -67,6 +122,7 @@ function validarYSanearEstado(raw) {
           const pagas = Math.min(totales, Math.max(0, parseInt(m.cuotasPagas, 10) || 0));
           const montoSaneado = Math.round(Number(m.monto) * 100) / 100;
           const descRaw = Number(m.descontado);
+          const fechaTexto = typeof m.fecha === 'string' ? m.fecha : obtenerFechaHoraActual();
           return {
             id: typeof m.id === 'string' ? m.id : generarId(),
             cuentaId: m.cuentaId,
@@ -77,7 +133,8 @@ function validarYSanearEstado(raw) {
             cuotasTotales: totales,
             cuotasPagas: pagas,
             archivado: Boolean(m.archivado),
-            fecha: typeof m.fecha === 'string' ? m.fecha : new Date().toLocaleDateString('es-AR')
+            fecha: fechaTexto,
+            fechaISO: extraerFechaISO({ fechaISO: m.fechaISO, fecha: fechaTexto }) || obtenerFechaISOLocal()
           };
         })
     : [];
@@ -151,6 +208,58 @@ function calcularGastadoBilletera(cuentaId) {
     .filter((m) => m.cuentaId === cuentaId && m.tipo === 'gasto' && !m.archivado)
     .reduce((acc, m) => acc + m.monto, 0);
   return Math.round(total * 100) / 100;
+}
+
+function renderizarGastosDiarios() {
+  const inputFecha = document.getElementById('filtroFechaDiaria');
+  const etiquetaFecha = document.getElementById('etiquetaFechaDiaria');
+  const totalEl = document.getElementById('totalGastoDiario');
+  const listaDiaria = document.getElementById('listaGastosDiarios');
+
+  if (!inputFecha.value) {
+    inputFecha.value = obtenerFechaISOLocal();
+  }
+  const fechaElegida = inputFecha.value;
+
+  const gastosDelDia = estado.movimientos.filter(
+    (m) => m.tipo === 'gasto' && extraerFechaISO(m) === fechaElegida
+  );
+
+  const totalDia = gastosDelDia.reduce((acc, m) => acc + m.monto, 0);
+
+  etiquetaFecha.textContent = `Total ${formatearFechaLegible(fechaElegida)}`;
+  totalEl.textContent = formatoPesos(totalDia);
+  listaDiaria.innerHTML = '';
+
+  if (gastosDelDia.length === 0) {
+    listaDiaria.innerHTML = '<p class="hint">No hay gastos registrados en esta fecha.</p>';
+    return;
+  }
+
+  gastosDelDia.forEach((m) => {
+    const cuenta = estado.cuentas.find((c) => c.id === m.cuentaId);
+    const esCredito = cuenta && cuenta.tipo === 'credito';
+    const hora = extraerHora(m);
+
+    const partesDetalle = [cuenta ? cuenta.nombre : ''];
+    if (esCredito && m.cuotasTotales > 1) {
+      partesDetalle.push(`${m.cuotasTotales} cuotas de ${formatoPesos(m.monto / m.cuotasTotales)}`);
+    }
+    if (hora) {
+      partesDetalle.push(hora);
+    }
+
+    const item = document.createElement('div');
+    item.className = 'mov-item';
+    item.innerHTML = `
+      <div class="mov-info">
+        <strong>${escaparHTML(m.descripcion)}</strong>
+        <small>${escaparHTML(partesDetalle.filter(Boolean).join(' · '))}</small>
+      </div>
+      <span class="diario-monto">${formatoPesos(m.monto)}</span>
+    `;
+    listaDiaria.appendChild(item);
+  });
 }
 
 function renderizar() {
@@ -258,6 +367,7 @@ function renderizar() {
   filtroCuenta.value = filtroPrevio;
 
   actualizarOpcionesFormulario();
+  renderizarGastosDiarios();
 
   listaMovimientos.innerHTML = '';
   const filtrados = estado.movimientos
@@ -280,7 +390,7 @@ function renderizar() {
     const cicloArchivado = !esCredito && m.tipo === 'gasto' && m.archivado;
     const valorCuota = m.monto / m.cuotasTotales;
     const detalle = esCredito
-      ? `Cuotas: ${m.cuotasPagas}/${m.cuotasTotales} (${formatoPesos(valorCuota)}/mes)`
+      ? `Cuotas: ${m.cuotasPagas}/${m.cuotasTotales} (${formatoPesos(valorCuota)}/mes) · ${escaparHTML(m.fecha)}`
       : `${m.tipo === 'ingreso' ? 'Ingreso' : 'Gasto'} · ${escaparHTML(m.fecha)}`;
 
     div.innerHTML = `
@@ -352,6 +462,26 @@ function actualizarCamposVisibles() {
     labelMonto.textContent = 'Monto total ($)';
   }
 }
+
+// Controles del calendario diario
+document.getElementById('filtroFechaDiaria').addEventListener('change', renderizarGastosDiarios);
+
+document.getElementById('btnHoy').addEventListener('click', () => {
+  document.getElementById('filtroFechaDiaria').value = obtenerFechaISOLocal();
+  renderizarGastosDiarios();
+});
+
+document.getElementById('btnDiaAnterior').addEventListener('click', () => {
+  const input = document.getElementById('filtroFechaDiaria');
+  input.value = desplazarFechaISO(input.value, -1);
+  renderizarGastosDiarios();
+});
+
+document.getElementById('btnDiaSiguiente').addEventListener('click', () => {
+  const input = document.getElementById('filtroFechaDiaria');
+  input.value = desplazarFechaISO(input.value, 1);
+  renderizarGastosDiarios();
+});
 
 // Delegación de eventos en tarjetas
 document.getElementById('listaCuentas').addEventListener('click', (e) => {
@@ -469,6 +599,8 @@ document.getElementById('formMovimiento').addEventListener('submit', (e) => {
     return;
   }
 
+  const hoyISO = obtenerFechaISOLocal();
+
   if (tipo === 'limite') {
     if (cuenta.tipo === 'credito') cuenta.limite = monto;
     else cuenta.saldo = monto;
@@ -484,7 +616,8 @@ document.getElementById('formMovimiento').addEventListener('submit', (e) => {
       cuotasTotales: 1,
       cuotasPagas: 1,
       archivado: false,
-      fecha: new Date().toLocaleDateString('es-AR')
+      fecha: obtenerFechaHoraActual(),
+      fechaISO: hoyISO
     });
   } else if (tipo === 'gasto') {
     let descontado = monto;
@@ -506,8 +639,10 @@ document.getElementById('formMovimiento').addEventListener('submit', (e) => {
       cuotasTotales: cuenta.tipo === 'credito' ? cuotasTotales : 1,
       cuotasPagas: 0,
       archivado: false,
-      fecha: new Date().toLocaleDateString('es-AR')
+      fecha: obtenerFechaHoraActual(),
+      fechaISO: hoyISO
     });
+    document.getElementById('filtroFechaDiaria').value = hoyISO;
   }
 
   descripcionInput.value = '';
@@ -517,11 +652,11 @@ document.getElementById('formMovimiento').addEventListener('submit', (e) => {
 
 // Exportar Backup JSON (con Web Share API nativa para iPhone Standalone)
 document.getElementById('btnExportar').addEventListener('click', async () => {
-  const fecha = new Date().toISOString().slice(0, 10);
+  const fecha = obtenerFechaISOLocal();
   const nombreArchivo = `respaldo-saldos-${fecha}.json`;
   const respaldoPrevio = estado.ultimoBackup;
 
-  estado.ultimoBackup = new Date().toLocaleDateString('es-AR');
+  estado.ultimoBackup = obtenerFechaHoraActual();
   const dataStr = JSON.stringify(estado, null, 2);
 
   try {
@@ -566,7 +701,7 @@ document.getElementById('inputImportar').addEventListener('change', (e) => {
       if (saneado) {
         estado = saneado;
         if (!estado.ultimoBackup) {
-          estado.ultimoBackup = new Date().toLocaleDateString('es-AR');
+          estado.ultimoBackup = obtenerFechaHoraActual();
         }
         guardarEstado();
         alert('Backup restaurado correctamente.');
