@@ -247,6 +247,7 @@ select {
 
 .select-mini {
   width: auto;
+  min-height: 36px;
   padding: 6px 28px 6px 10px;
   font-size: 0.85rem;
 }
@@ -289,6 +290,122 @@ select {
   color: var(--text);
   font-size: 0.92rem;
   flex-shrink: 0;
+}
+
+/* Acordeón Resumen Mensual por Cuenta */
+.accordion-toggle {
+  width: 100%;
+  background: none;
+  border: none;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 700;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  padding: 2px 0;
+  text-align: left;
+}
+
+.accordion-arrow {
+  font-size: 0.8rem;
+  color: var(--muted);
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+
+.accordion-toggle[aria-expanded="true"] .accordion-arrow {
+  transform: rotate(180deg);
+}
+
+.accordion-body {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.filtro-mes-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.filtro-mes-row label {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.filtro-mes-row select {
+  min-width: 165px;
+}
+
+.resumen-mensual-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mes-bloque {
+  background-color: #0f172a;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.mes-titulo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #1e293b;
+  font-size: 0.92rem;
+}
+
+.mes-titulo strong {
+  color: var(--text);
+}
+
+.mes-total {
+  font-weight: 700;
+  color: var(--warning);
+  font-size: 0.85rem;
+}
+
+.mes-cuentas {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mes-cuenta-fila {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.84rem;
+}
+
+.mes-cuenta-nombre {
+  color: var(--muted);
+}
+
+.mes-cuenta-montos {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.mes-ingreso-tag {
+  color: var(--success);
+  font-size: 0.76rem;
 }
 
 .btn {

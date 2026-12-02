@@ -92,6 +92,23 @@
       <div id="listaGastosDiarios" class="movimientos-lista"></div>
     </section>
 
+    <!-- Resumen Mensual desplegable por cuenta -->
+    <section class="card">
+      <button type="button" id="btnToggleResumenMensual" class="accordion-toggle" aria-expanded="false">
+        <span>📊 Resumen Mensual por Cuenta</span>
+        <span id="flechaResumenMensual" class="accordion-arrow">▼</span>
+      </button>
+      <div id="contenedorResumenMensual" class="accordion-body" style="display: none;">
+        <div class="filtro-mes-row">
+          <label for="filtroMesResumen">Ver mes:</label>
+          <select id="filtroMesResumen" class="select-mini">
+            <option value="todos">Todos los meses</option>
+          </select>
+        </div>
+        <div id="listaResumenMensual" class="resumen-mensual-lista"></div>
+      </div>
+    </section>
+
     <!-- Historial general y gestión de cuotas -->
     <section class="card">
       <div class="section-header">

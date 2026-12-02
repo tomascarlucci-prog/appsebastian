@@ -12,6 +12,11 @@ const ESTADO_INICIAL = {
   ultimoBackup: null
 };
 
+const NOMBRES_MESES = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+];
+
 function clonarInicial() {
   return JSON.parse(JSON.stringify(ESTADO_INICIAL));
 }
@@ -38,11 +43,30 @@ function desplazarFechaISO(isoStr, dias) {
   return obtenerFechaISOLocal(fecha);
 }
 
+function sumarMesesISO(isoStr, mesesASumar) {
+  const partes = (isoStr || obtenerFechaISOLocal()).split('-').map(Number);
+  const anioBase = partes[0];
+  const mesBase = partes[1] - 1;
+  const fecha = new Date(anioBase, mesBase + mesesASumar, 1);
+  const anio = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+  return `${anio}-${mes}`;
+}
+
 function formatearFechaLegible(isoStr) {
   const partes = String(isoStr || '').split('-');
   if (partes.length !== 3) return isoStr;
   const legible = `${partes[2]}/${partes[1]}/${partes[0]}`;
   return isoStr === obtenerFechaISOLocal() ? `${legible} (Hoy)` : legible;
+}
+
+function formatearMesLegible(mesISO) {
+  const partes = String(mesISO || '').split('-');
+  if (partes.length !== 2) return mesISO;
+  const mesIdx = parseInt(partes[1], 10) - 1;
+  const nombre = NOMBRES_MESES[mesIdx] || partes[1];
+  const mesActualISO = obtenerFechaISOLocal().slice(0, 7);
+  return mesISO === mesActualISO ? `${nombre} ${partes[0]} (Actual)` : `${nombre} ${partes[0]}`;
 }
 
 // Devuelve fecha y hora exacta en formato uniforme (DD/MM/AAAA HH:MM hs)
@@ -262,6 +286,126 @@ function renderizarGastosDiarios() {
   });
 }
 
+function renderizarResumenMensual() {
+  const lista = document.getElementById('listaResumenMensual');
+  const filtroMesSelect = document.getElementById('filtroMesResumen');
+  if (!lista || !filtroMesSelect) return;
+
+  const mesSeleccionadoPrevio = filtroMesSelect.value || 'todos';
+  lista.innerHTML = '';
+
+  if (estado.movimientos.length === 0) {
+    filtroMesSelect.innerHTML = '<option value="todos">Todos los meses</option>';
+    lista.innerHTML = '<p class="hint">Todavía no hay movimientos para armar resúmenes mensuales.</p>';
+    return;
+  }
+
+  // Mapa mesClave ("YYYY-MM") -> { gastos: Map, ingresos: Map }
+  const mesesMap = new Map();
+
+  function asegurarMes(mesClave) {
+    if (!mesesMap.has(mesClave)) {
+      mesesMap.set(mesClave, {
+        gastos: new Map(),
+        ingresos: new Map()
+      });
+    }
+    return mesesMap.get(mesClave);
+  }
+
+  estado.movimientos.forEach((m) => {
+    const cuenta = estado.cuentas.find((c) => c.id === m.cuentaId);
+    if (!cuenta) return;
+
+    const fechaBase = extraerFechaISO(m) || obtenerFechaISOLocal();
+
+    if (cuenta.tipo === 'credito' && m.tipo === 'gasto') {
+      const valorCuota = m.monto / m.cuotasTotales;
+      for (let i = 0; i < m.cuotasTotales; i++) {
+        const mesCuota = sumarMesesISO(fechaBase, i);
+        const datosMes = asegurarMes(mesCuota);
+        const previo = datosMes.gastos.get(cuenta.id) || 0;
+        datosMes.gastos.set(cuenta.id, previo + valorCuota);
+      }
+    } else if (m.tipo === 'gasto') {
+      const mesClave = fechaBase.slice(0, 7);
+      const datosMes = asegurarMes(mesClave);
+      const previo = datosMes.gastos.get(cuenta.id) || 0;
+      datosMes.gastos.set(cuenta.id, previo + m.monto);
+    } else if (m.tipo === 'ingreso') {
+      const mesClave = fechaBase.slice(0, 7);
+      const datosMes = asegurarMes(mesClave);
+      const previo = datosMes.ingresos.get(cuenta.id) || 0;
+      datosMes.ingresos.set(cuenta.id, previo + m.monto);
+    }
+  });
+
+  // Ordena del mes más reciente/futuro al más antiguo
+  const mesesOrdenados = Array.from(mesesMap.keys()).sort((a, b) => b.localeCompare(a));
+
+  filtroMesSelect.innerHTML = '<option value="todos">Todos los meses</option>';
+  mesesOrdenados.forEach((mesClave) => {
+    const opt = document.createElement('option');
+    opt.value = mesClave;
+    opt.textContent = formatearMesLegible(mesClave);
+    filtroMesSelect.appendChild(opt);
+  });
+
+  if (mesSeleccionadoPrevio === 'todos' || mesesOrdenados.includes(mesSeleccionadoPrevio)) {
+    filtroMesSelect.value = mesSeleccionadoPrevio;
+  } else {
+    filtroMesSelect.value = 'todos';
+  }
+
+  const mesesAVisualizar =
+    filtroMesSelect.value === 'todos'
+      ? mesesOrdenados
+      : mesesOrdenados.filter((m) => m === filtroMesSelect.value);
+
+  mesesAVisualizar.forEach((mesClave) => {
+    const datosMes = mesesMap.get(mesClave);
+    let totalGastosMes = 0;
+    datosMes.gastos.forEach((val) => {
+      totalGastosMes += val;
+    });
+
+    const filasHTML = estado.cuentas
+      .map((c) => {
+        const gastoCuenta = datosMes.gastos.get(c.id) || 0;
+        const ingresoCuenta = datosMes.ingresos.get(c.id) || 0;
+
+        const ingresoBadge =
+          c.tipo === 'billetera' && ingresoCuenta > 0
+            ? `<span class="mes-ingreso-tag">+${formatoPesos(ingresoCuenta)} ing.</span>`
+            : '';
+
+        return `
+          <div class="mes-cuenta-fila">
+            <span class="mes-cuenta-nombre">${escaparHTML(c.nombre)}</span>
+            <div class="mes-cuenta-montos">
+              ${ingresoBadge}
+              <span>${formatoPesos(gastoCuenta)}</span>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    const bloque = document.createElement('div');
+    bloque.className = 'mes-bloque';
+    bloque.innerHTML = `
+      <div class="mes-titulo">
+        <strong>${escaparHTML(formatearMesLegible(mesClave))}</strong>
+        <span class="mes-total">Total mes: ${formatoPesos(totalGastosMes)}</span>
+      </div>
+      <div class="mes-cuentas">
+        ${filasHTML}
+      </div>
+    `;
+    lista.appendChild(bloque);
+  });
+}
+
 function renderizar() {
   const listaCuentas = document.getElementById('listaCuentas');
   const cuentaSelect = document.getElementById('cuentaSelect');
@@ -368,6 +512,7 @@ function renderizar() {
 
   actualizarOpcionesFormulario();
   renderizarGastosDiarios();
+  renderizarResumenMensual();
 
   listaMovimientos.innerHTML = '';
   const filtrados = estado.movimientos
@@ -462,6 +607,17 @@ function actualizarCamposVisibles() {
     labelMonto.textContent = 'Monto total ($)';
   }
 }
+
+// Acordeón Resumen Mensual y selector de mes
+document.getElementById('btnToggleResumenMensual').addEventListener('click', () => {
+  const btn = document.getElementById('btnToggleResumenMensual');
+  const body = document.getElementById('contenedorResumenMensual');
+  const abierto = btn.getAttribute('aria-expanded') === 'true';
+  btn.setAttribute('aria-expanded', String(!abierto));
+  body.style.display = abierto ? 'none' : 'block';
+});
+
+document.getElementById('filtroMesResumen').addEventListener('change', renderizarResumenMensual);
 
 // Controles del calendario diario
 document.getElementById('filtroFechaDiaria').addEventListener('change', renderizarGastosDiarios);
@@ -619,6 +775,10 @@ document.getElementById('formMovimiento').addEventListener('submit', (e) => {
       fecha: obtenerFechaHoraActual(),
       fechaISO: hoyISO
     });
+    const filtroMesSelect = document.getElementById('filtroMesResumen');
+    if (filtroMesSelect && filtroMesSelect.value !== 'todos') {
+      filtroMesSelect.value = hoyISO.slice(0, 7);
+    }
   } else if (tipo === 'gasto') {
     let descontado = monto;
     if (cuenta.tipo === 'billetera') {
@@ -643,6 +803,10 @@ document.getElementById('formMovimiento').addEventListener('submit', (e) => {
       fechaISO: hoyISO
     });
     document.getElementById('filtroFechaDiaria').value = hoyISO;
+    const filtroMesSelect = document.getElementById('filtroMesResumen');
+    if (filtroMesSelect && filtroMesSelect.value !== 'todos') {
+      filtroMesSelect.value = hoyISO.slice(0, 7);
+    }
   }
 
   descripcionInput.value = '';

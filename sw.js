@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gestor-saldos-v6';
+const CACHE_NAME = 'gestor-saldos-v12';
 const ASSETS = [
   './',
   './index.html',
@@ -26,6 +26,7 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Network-First con respaldo offline instantáneo
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
@@ -33,17 +34,15 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
-      const cached = await cache.match(event.request);
-      const networkPromise = fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            cache.put(event.request, response.clone());
-          }
-          return response;
-        })
-        .catch(() => null);
-
-      return cached || (await networkPromise) || caches.match('./index.html');
+      try {
+        const networkResponse = await fetch(event.request);
+        if (networkResponse && networkResponse.status === 200) {
+          cache.put(event.request, networkResponse.clone());
+        }
+        return networkResponse;
+      } catch {
+        return (await cache.match(event.request)) || (await cache.match('./index.html'));
+      }
     })
   );
 });
